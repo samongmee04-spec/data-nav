@@ -105,7 +105,6 @@ input{background:rgba(7,18,34,.55);border:1px solid var(--ln);color:#fff;border-
   <div class="label" style="margin-top:14px">ตั้งค่าแพ็กหลัก</div>
   <div class="grid2"><input id="mainGb" type="number" min="1" step="0.5" placeholder="แพ็กหลัก GB"><input id="resetDay" type="number" min="1" max="31" placeholder="วันรีเซ็ต"></div>
   <button id="saveSet" style="margin-top:6px;width:100%">บันทึก</button>
-  <div class="row" style="margin-top:14px"><span class="mute">เร่งเวลาจำลอง</span><span><button class="accBtn" data-acc="1">x1</button> <button class="accBtn" data-acc="60">x60</button> <button class="accBtn" data-acc="600">x600</button></span></div>
   <div class="row" style="margin-top:10px"><button id="fakeBtn">+1 GB ทดสอบ</button><button id="resetAll">รีเซ็ตทั้งหมด</button></div>
  </div>
 </div>
@@ -156,14 +155,14 @@ function pickApp(){const tot=APPS.reduce((a,c)=>a+c.w,0);let r=Math.random()*tot
 function catTotals(){const r={};CATS.forEach(c=>r[c.id]=0);APPS.forEach(a=>{r[a.cat]+=(S.apps[a.id]||0)});return r}
 
 /* ---------- simulated realtime speed + usage ---------- */
-let speed=0,target=0,accel=1,ticks=0;
+let speed=0,target=0,ticks=0;
 function step(){
  const t=today();
  if(S.day!==t){S.day=t;S.apps={}}
  if(new Date().getDate()===S.resetDay&&S.lastReset!==ymNow()){S.used=0;S.lastReset=ymNow()}
  if(Math.random()<0.12)target=Math.random()<0.45?0:(3+Math.random()*70);
  speed=Math.max(0,speed+(target-speed)*0.35+(Math.random()-0.5)*speed*0.1);
- const bytes=speed*125000*accel*0.05;
+ const bytes=speed*125000*0.05;
  if(bytes>0){const a=pickApp();S.apps[a.id]=(S.apps[a.id]||0)+bytes;S.used+=bytes}
  if(++ticks%10===0)save();
  render();
@@ -378,10 +377,6 @@ $('#saveSet').onclick=()=>{
  if(d>=1&&d<=31)S.resetDay=d;
  save();render();
 };
-document.querySelectorAll('.accBtn').forEach(b=>b.onclick=()=>{
- accel=+b.dataset.acc;
- document.querySelectorAll('.accBtn').forEach(x=>x.classList.toggle('on',x===b));
-});
 $('#fakeBtn').onclick=()=>{
  const a=pickApp();S.used+=G;S.apps[a.id]=(S.apps[a.id]||0)+G;save();render();
 };
@@ -389,7 +384,6 @@ $('#resetAll').onclick=()=>{if(confirm('รีเซ็ตข้อมูลท�
 
 /* ---------- init ---------- */
 $('#mainGb').value=S.mainGb;$('#resetDay').value=S.resetDay;
-document.querySelector('[data-acc="1"]').classList.add('on');
 setInterval(()=>{$('#clock').textContent=new Date().toLocaleTimeString('th-TH',{hour12:false})},1000);
 resize();render();
 setInterval(step,1000);
