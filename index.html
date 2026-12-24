@@ -165,7 +165,7 @@ function refreshUsage(){
  S.access=true;
  if(!S.calib){S.anchorDevice=d.total;S.anchorUsed=S.used;S.calib=true}
  S.used=S.anchorUsed+Math.max(0,d.total-(S.anchorDevice||0));
- S.devApps=d.apps||[];
+ S.devApps=d.apps||[];S.devTotal=d.total||0;S.devUids=d.uids||0;
  save();
 }
 function step(){checkReset();refreshUsage();render()}
@@ -193,7 +193,7 @@ function render(){
  MAIN.share=1;
  const ap=S.devApps||[];
  const mxA=Math.max(...ap.map(a=>a.bytes),1);
- $('#apps').innerHTML=!NB?'<div class="mute">รายแอปดูได้ในแอป Android เท่านั้น</div>':(ap.length?ap.map(a=>`<div class="cat"><span>${a.name}</span><div class="bar"><i style="width:${(a.bytes/mxA*100).toFixed(1)}%"></i></div><span class="mute" style="text-align:right">${fmt(a.bytes)}</span></div>`).join(''):'<div class="mute">ยังไม่มีข้อมูลรายแอป</div>');
+ $('#apps').innerHTML=!NB?'<div class="mute">รายแอปดูได้ในแอป Android เท่านั้น</div>':(ap.length?ap.map(a=>`<div class="cat"><span>${a.name}</span><div class="bar"><i style="width:${(a.bytes/mxA*100).toFixed(1)}%"></i></div><span class="mute" style="text-align:right">${fmt(a.bytes)}</span></div>`).join(''):'<div class="mute">ยังไม่มีข้อมูลรายแอป</div>')+(NB?`<div class="mute" style="margin-top:8px">เครื่องนับรวม ${fmt(S.devTotal||0)} · แอปที่อ่านได้ ${S.devUids||0} รายการ</div>`:'');
  $('#grantBox').style.display=(NB&&S.access===false)?'block':'none';
  if(selId)showInfo(selId==='main'?MAIN:CATS.find(c=>c.id===selId));
 }
