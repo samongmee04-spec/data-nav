@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#03060c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Data Nav</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--cy:#5ee7ff;--or:#ff9a3d;--rd:#ff4d5e;--gn:#7dffb2;--gl:rgba(8,16,30,.42);--ln:rgba(94,231,255,.3)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#03060c;color:#cfefff;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#space{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+.glass{background:var(--gl);border:1px solid var(--ln);border-radius:12px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.label{font-size:10px;letter-spacing:.14em;color:var(--cy);text-transform:uppercase;opacity:.9}
+.mute{opacity:.65;font-size:11px}
+.num{font-weight:700;color:#fff}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sec{margin-top:14px}
+button{background:rgba(94,231,255,.12);border:1px solid var(--ln);color:var(--cy);border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer;backdrop-filter:blur(4px)}
+button:active{transform:scale(.97)}
+button.on{background:var(--cy);color:#02101a}
+input{background:rgba(7,18,34,.55);border:1px solid var(--ln);color:#fff;border-radius:8px;padding:7px;font:inherit;width:100%}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.bar{height:7px;background:rgba(255,255,255,.1);border-radius:4px;overflow:hidden;margin-top:4px}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--cy),var(--gn));transition:width .4s}
+.cat{display:grid;grid-template-columns:86px 1fr 66px;gap:6px;align-items:center;margin:5px 0}
+#gauge{position:absolute;left:10px;top:10px;width:86px;padding:6px 4px;text-align:center}
+#gauge svg{display:block;margin:0 auto;width:66px;height:66px}
+#gauge .num{font-size:14px;margin-top:-2px}
+#topR{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#clock{font-size:11px;color:var(--cy);background:var(--gl);padding:3px 8px;border-radius:8px}
+#alert{position:absolute;left:50%;top:112px;transform:translateX(-50%);padding:6px 12px;font-weight:700;display:none;white-space:nowrap;font-size:11px;background:var(--gl)}
+#alert.warn{display:block;color:var(--or);border:1px solid var(--or)}
+#alert.crit{display:block;color:var(--rd);border:1px solid var(--rd);animation:bl 1s steps(2) infinite}
+@keyframes bl{50%{opacity:.5}}
+#zoom{position:absolute;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:6px}
+#info{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom));width:min(300px,88%);padding:8px 10px;display:none}
+#openDrawer{position:absolute;left:0;top:50%;transform:translateY(-50%);border-radius:0 12px 12px 0;padding:16px 7px;font-size:16px;background:var(--gl)}
+#drawer{position:absolute;left:0;top:0;bottom:0;width:min(340px,86%);padding:12px;padding-top:calc(12px + env(safe-area-inset-top));overflow:auto;transform:translateX(-105%);transition:transform .3s ease;border-radius:0 16px 16px 0;background:rgba(6,12,24,.5)}
+#drawer.open{transform:translateX(0)}
+#modal{position:fixed;inset:0;background:rgba(3,6,12,.4);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:14px;z-index:5}
+#modal.open{display:flex}
+#modalBox{width:min(360px,100%);max-height:88%;overflow:auto;padding:14px;background:rgba(8,16,30,.5)}
+</style>
+</head>
+<body>
+<canvas id="space"></canvas>
+
+<div id="gauge" class="glass">
+ <div class="label">ความเร็ว</div>
+ <svg viewBox="0 0 120 120">
+  <defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#5ee7ff"/><stop offset="1" stop-color="#ff9a3d"/></linearGradient></defs>
+  <circle cx="60" cy="60" r="48" fill="none" stroke="rgba(94,231,255,.18)" stroke-width="9" pathLength="100" stroke-dasharray="75 100" transform="rotate(135 60 60)"/>
+  <circle id="arc" cx="60" cy="60" r="48" fill="none" stroke="url(#gg)" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(135 60 60)"/>
+ </svg>
+ <div class="num" id="spd">0.0</div>
+ <div class="mute">Mbps</div>
+</div>
+
+<div id="topR">
+ <div id="clock">--:--:--</div>
+ <button id="openForm">⚙ กรอกข้อมูล</button>
+</div>
+
+<div id="alert"></div>
+
+<button id="openDrawer" class="glass" aria-label="เปิดข้อมูลการใช้งาน">›</button>
+
+<div id="drawer" class="glass">
+ <div class="label">ข้อมูลการใช้งาน</div>
+ <div class="mute" style="margin-top:2px">ปัดไปทางซ้ายเพื่อปิด</div>
+ <div class="sec">
+  <div class="row"><span class="label">โควตาคงเหลือ</span><span class="mute" id="used"></span></div>
+  <div class="num" id="left" style="font-size:17px;margin-top:4px">-</div>
+  <div class="bar"><i id="pbar" style="width:0"></i></div>
+  <div class="mute" id="sumtxt" style="margin-top:4px"></div>
+  <div id="buckets" style="margin-top:6px"></div>
+ </div>
+ <div class="sec">
+  <div class="label">ความเร็วจริง</div>
+  <div class="mute" style="margin-top:4px">↓ <span id="dl">0</span> Mbps · ↑ <span id="ul">0</span> Mbps</div>
+ </div>
+ <div class="sec"><div class="label">แยกตามประเภท (วันนี้)</div><div id="cats"></div></div>
+ <div class="sec"><div class="label">แยกตามแอป (วันนี้)</div><div id="apps"></div></div>
+</div>
+
+<div id="zoom">
+ <button id="zin">+</button><button id="zout">−</button><button id="zreset">⌖</button>
+</div>
+<div id="info" class="glass"></div>
+
+<div id="modal">
+ <div id="modalBox" class="glass">
+  <div class="row"><span class="label">กรอกข้อมูลแพ็กเกจ</span><button id="closeForm">✕ ปิด</button></div>
+  <div class="label" style="margin-top:14px">เติมแพ็กเกจเสริม</div>
+  <div class="grid2"><input id="addGb" type="number" min="0" step="0.5" placeholder="ขนาด GB"><input id="addExp" type="date" aria-label="วันหมดอายุ"></div>
+  <button id="addBtn" style="margin-top:6px;width:100%">+ เพิ่มแพ็กเกจเสริม</button>
+  <div class="label" style="margin-top:14px">ปรับยอดตาม AIS</div>
+  <div class="grid2"><input id="aisLeft" type="number" min="0" step="0.01" placeholder="เหลือ GB ตามแอป AIS"><button id="syncBtn">ปรับยอด</button></div>
+  <div class="label" style="margin-top:14px">ตั้งค่าแพ็กหลัก</div>
+  <div class="grid2"><input id="mainGb" type="number" min="1" step="0.5" placeholder="แพ็กหลัก GB"><input id="resetDay" type="number" min="1" max="31" placeholder="วันรีเซ็ต"></div>
+  <button id="saveSet" style="margin-top:6px;width:100%">บันทึก</button>
+  <div class="row" style="margin-top:14px"><span class="mute">เร่งเวลาจำลอง</span><span><button class="accBtn" data-acc="1">x1</button> <button class="accBtn" data-acc="60">x60</button> <button class="accBtn" data-acc="600">x600</button></span></div>
+  <div class="row" style="margin-top:10px"><button id="fakeBtn">+1 GB ทดสอบ</button><button id="resetAll">รีเซ็ตทั้งหมด</button></div>
+ </div>
+</div>
+
+<script>
+const G=1024**3,MB=1024**2;
+const $=s=>document.querySelector(s);
+const wrap=(v,m)=>((v%m)+m)%m;
+const CATS=[
+ {id:'video',name:'วิดีโอ',color:'255,154,61',pos:[-0.26,-0.14],w:5,spin:1},
+ {id:'social',name:'โซเชียล',color:'94,231,255',pos:[0.26,-0.18],w:4,spin:-1},
+ {id:'game',name:'เกม',color:'197,139,255',pos:[0.27,0.14],w:3,spin:1},
+ {id:'web',name:'ดาวน์โหลด/เว็บ',color:'125,255,178',pos:[-0.24,0.2],w:2,spin:-1},
+ {id:'sys',name:'ระบบ',color:'159,180,255',pos:[0.02,-0.33],w:1,spin:1},
+ {id:'other',name:'อื่น ๆ',color:'255,120,200',pos:[0.02,0.32],w:1,spin:-1}
+];
+const MAIN={id:'main',name:'ภาพรวม',color:'200,235,255',spin:1};
+const APPS=[
+ {id:'tiktok',name:'TikTok',cat:'video',w:5},
+ {id:'youtube',name:'YouTube',cat:'video',w:3},
+ {id:'facebook',name:'Facebook',cat:'social',w:3},
+ {id:'instagram',name:'Instagram',cat:'social',w:2},
+ {id:'line',name:'LINE',cat:'social',w:2},
+ {id:'roblox',name:'Roblox',cat:'game',w:2},
+ {id:'chrome',name:'Chrome',cat:'web',w:2},
+ {id:'drive',name:'Google Drive',cat:'web',w:1},
+ {id:'chatgpt',name:'ChatGPT',cat:'other',w:1},
+ {id:'aipass',name:'AiPASS',cat:'other',w:1},
+ {id:'android',name:'Android',cat:'sys',w:1}
+];
+const KEY='dnav-demo-v2';
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const ymNow=()=>today().slice(0,7);
+const fresh=()=>({mainGb:60,resetDay:27,lastReset:ymNow(),addons:[{gb:5,exp:'2027-02-28'}],used:40*G,day:today(),apps:{tiktok:620*MB,youtube:300*MB,facebook:360*MB,instagram:150*MB,line:90*MB,roblox:150*MB,chrome:80*MB,drive:20*MB,chatgpt:120*MB,aipass:40*MB,android:22*MB}});
+let S=null;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.apps)S=fresh();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function fmt(b){return b>=G?(b/G).toFixed(2)+' GB':(b/MB).toFixed(0)+' MB'}
+function buckets(){
+ const t=today(),arr=[{name:'แพ็กหลัก',size:S.mainGb*G,exp:''}];
+ S.addons.forEach((a,i)=>{if(a.exp>=t)arr.push({name:'แพ็กเสริม '+(i+1),size:a.gb*G,exp:a.exp})});
+ let rem=S.used;
+ arr.forEach(b=>{const take=Math.min(rem,b.size);b.left=b.size-take;rem-=take});
+ return arr;
+}
+function pickApp(){const tot=APPS.reduce((a,c)=>a+c.w,0);let r=Math.random()*tot;for(const a of APPS){r-=a.w;if(r<=0)return a}return APPS[0]}
+function catTotals(){const r={};CATS.forEach(c=>r[c.id]=0);APPS.forEach(a=>{r[a.cat]+=(S.apps[a.id]||0)});return r}
+
+/* ---------- simulated realtime speed + usage ---------- */
+let speed=0,target=0,accel=1,ticks=0;
+function step(){
+ const t=today();
+ if(S.day!==t){S.day=t;S.apps={}}
+ if(new Date().getDate()===S.resetDay&&S.lastReset!==ymNow()){S.used=0;S.lastReset=ymNow()}
+ if(Math.random()<0.12)target=Math.random()<0.45?0:(3+Math.random()*70);
+ speed=Math.max(0,speed+(target-speed)*0.35+(Math.random()-0.5)*speed*0.1);
+ const bytes=speed*125000*accel*0.05;
+ if(bytes>0){const a=pickApp();S.apps[a.id]=(S.apps[a.id]||0)+bytes;S.used+=bytes}
+ if(++ticks%10===0)save();
+ render();
+}
+
+/* ---------- render ---------- */
+let curPct=1,selId=null;
+function render(){
+ const v=Math.min(speed/100,1);
+ $('#arc').setAttribute('stroke-dasharray',(v*75).toFixed(2)+' 100');
+ $('#spd').textContent=speed.toFixed(1);
+ $('#dl').textContent=(speed*0.92).toFixed(1);
+ $('#ul').textContent=(speed*0.08).toFixed(1);
+ const bs=buckets();
+ const total=bs.reduce((a,b)=>a+b.size,0),left=bs.reduce((a,b)=>a+b.left,0);
+ const pct=total?left/total:0; curPct=pct;
+ $('#left').textContent=fmt(left)+' / '+fmt(total);
+ $('#used').textContent='ใช้ไปรอบนี้ '+fmt(S.used);
+ const pb=$('#pbar');pb.style.width=(pct*100).toFixed(1)+'%';
+ pb.style.background=pct<=0.05?'#ff4d5e':pct<=0.2?'#ff9a3d':'';
+ $('#sumtxt').textContent='เหลือ '+(pct*100).toFixed(1)+'% · รีเซ็ตทุกวันที่ '+S.resetDay;
+ $('#buckets').innerHTML=bs.map(b=>`<div class="row mute" style="margin-top:4px"><span>${b.name}${b.exp?' · หมด '+b.exp:''}</span><span>${fmt(b.left)}</span></div><div class="bar"><i style="width:${b.size?(b.left/b.size*100).toFixed(1):0}%"></i></div>`).join('');
+ const al=$('#alert');
+ if(left<=0){al.className='crit';al.textContent='⚠ หมดโควตาแล้ว — ซื้อแพ็กเกจเสริมเพื่อใช้ต่อ'}
+ else if(pct<=0.05){al.className='crit';al.textContent='⚠ เหลือไม่ถึง 5% — เติมแพ็กเกจเตรียมไว้'}
+ else if(pct<=0.2){al.className='warn';al.textContent='เหลือน้อยกว่า 20% — ควรเติมแพ็กเกจ'}
+ else{al.className='';al.textContent=''}
+ const ct=catTotals();
+ const tot=Object.values(ct).reduce((a,b)=>a+b,0)||1;
+ CATS.forEach(c=>{c.share=ct[c.id]/tot});
+ MAIN.share=1;
+ const mxC=Math.max(...Object.values(ct),1);
+ $('#cats').innerHTML=[...CATS].sort((a,b)=>ct[b.id]-ct[a.id]).map(c=>`<div class="cat"><span style="color:rgb(${c.color})">${c.name}</span><div class="bar"><i style="width:${(ct[c.id]/mxC*100).toFixed(1)}%;background:rgb(${c.color})"></i></div><span class="mute" style="text-align:right">${fmt(ct[c.id])}</span></div>`).join('');
+ const mxA=Math.max(...APPS.map(a=>S.apps[a.id]||0),1);
+ $('#apps').innerHTML=[...APPS].sort((a,b)=>(S.apps[b.id]||0)-(S.apps[a.id]||0)).map(a=>{const c=CATS.find(x=>x.id===a.cat);const b=S.apps[a.id]||0;return `<div class="cat"><span style="color:rgb(${c.color})">${a.name}</span><div class="bar"><i style="width:${(b/mxA*100).toFixed(1)}%;background:rgb(${c.color})"></i></div><span class="mute" style="text-align:right">${fmt(b)}</span></div>`}).join('');
+ if(selId)showInfo(selId==='main'?MAIN:CATS.find(c=>c.id===selId));
+}
+function showInfo(c){
+ const info=$('#info');
+ if(!c){info.style.display='none';return}
+ info.style.display='block';
+ const ct=catTotals();const tot=Object.values(ct).reduce((a,b)=>a+b,0)||1;
+ if(c.id==='main'){
+  info.innerHTML=`<div class="label">ภาพรวมทั้งหมดวันนี้</div><div class="row"><span class="num" style="font-size:16px">${fmt(tot)}</span><span class="mute">แตะลูกกลมกลางเพื่อดูรายละเอียด</span></div>`;
+  return;
+ }
+ info.innerHTML=`<div class="label">กลุ่มดาว · ${c.name}</div><div class="row"><span class="num" style="font-size:16px">${fmt(ct[c.id])}</span><span class="mute">${Math.round(ct[c.id]/tot*100)}% ของวันนี้</span></div><div class="mute">แอป: ${APPS.filter(a=>a.cat===c.id).map(a=>a.name).join(', ')}</div>`;
+}
+
+/* ---------- canvas: main galaxy + category galaxies + orb ---------- */
+const cv=$('#space'),ctx=cv.getContext('2d');
+let W=1,H=1,DPR=1;
+const view={z:1,px:0,py:0};
+function resize(){
+ DPR=Math.min(window.devicePixelRatio||1,2);
+ W=window.innerWidth;H=window.innerHeight;
+ cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+function makeSprite(color,arms,n){
+ const s=document.createElement('canvas');s.width=s.height=200;
+ const g=s.getContext('2d');g.translate(100,100);
+ for(let i=0;i<n;i++){
+  const r=Math.pow(Math.random(),1.4)*92;
+  const a=(i%arms)*(Math.PI*2/arms)+r*0.045+(Math.random()-0.5)*0.5;
+  g.fillStyle=`rgb(${color})`;g.globalAlpha=0.25+Math.random()*0.55;
+  g.beginPath();g.arc(Math.cos(a)*r,Math.sin(a)*r*0.6,0.6+Math.random()*1.2,0,6.283);g.fill();
+ }
+ g.globalAlpha=1;
+ const core=g.createRadialGradient(0,0,0,0,0,30);
+ core.addColorStop(0,`rgba(${color},.7)`);core.addColorStop(1,`rgba(${color},0)`);
+ g.fillStyle=core;g.fillRect(-100,-100,200,200);
+ g.globalCompositeOperation='destination-in';
+ const m=g.createRadialGradient(0,0,0,0,0,100);
+ m.addColorStop(0,'#000');m.addColorStop(0.6,'rgba(0,0,0,.7)');m.addColorStop(1,'rgba(0,0,0,0)');
+ g.fillStyle=m;g.fillRect(-100,-100,200,200);
+ return s;
+}
+CATS.forEach(c=>c.sprite=makeSprite(c.color,3,420));
+MAIN.sprite=makeSprite(MAIN.color,4,700);
+const ST=Array.from({length:220},()=>[Math.random(),Math.random(),Math.random()*1.3+0.3,Math.random()*0.6+0.2]);
+const ORB=Array.from({length:300},()=>{const u=Math.random()*2-1,t=Math.random()*6.283,s=Math.sqrt(1-u*u);return [s*Math.cos(t),u,s*Math.sin(t)]});
+
+function draw(t){
+ ctx.clearRect(0,0,W,H);
+ ctx.fillStyle='#bfe9ff';
+ for(const s of ST){ctx.globalAlpha=s[3];ctx.fillRect(wrap(s[0]*W-view.px*0.15,W),wrap(s[1]*H-view.py*0.15,H),s[2],s[2])}
+ ctx.globalAlpha=1;
+ const m=Math.min(W,H),z=view.z,cx=W/2+view.px,cy=H/2+view.py;
+ // main galaxy (biggest, centre)
+ const mr=0.34*m*z;
+ ctx.save();ctx.translate(cx,cy);ctx.rotate(t*0.00003);
+ ctx.globalAlpha=0.9;ctx.drawImage(MAIN.sprite,-mr,-mr,2*mr,2*mr);
+ ctx.restore();ctx.globalAlpha=1;
+ // orb = remaining quota, sits in the core
+ const R=(0.09+0.035*curPct)*m*z;
+ const col=curPct>0.2?'94,231,255':curPct>0.05?'255,154,61':'255,77,94';
+ const gr=ctx.createRadialGradient(cx,cy,R*0.2,cx,cy,R*1.6);
+ gr.addColorStop(0,`rgba(${col},.35)`);gr.addColorStop(1,`rgba(${col},0)`);
+ ctx.fillStyle=gr;ctx.fillRect(cx-R*1.6,cy-R*1.6,R*3.2,R*3.2);
+ const rot=t*0.00012,cs=Math.cos(rot),sn=Math.sin(rot);
+ const n=Math.floor(ORB.length*(0.2+0.8*curPct));
+ ctx.fillStyle=`rgb(${col})`;
+ for(let i=0;i<n;i++){
+  const p=ORB[i];
+  const x=p[0]*cs+p[2]*sn,d=(-p[0]*sn+p[2]*cs+1)/2;
+  const s=1+d*1.3;
+  ctx.globalAlpha=0.2+0.8*d;
+  ctx.fillRect(cx+x*R-s/2,cy+p[1]*R-s/2,s,s);
+ }
+ ctx.globalAlpha=1;
+ ctx.font='10px monospace';ctx.textAlign='center';ctx.fillStyle=`rgb(${col})`;
+ ctx.fillText('คงเหลือ '+(curPct*100).toFixed(0)+'%',cx,cy+R+14);
+ // category galaxies (smaller, closer)
+ for(const c of CATS){
+  const x=cx+c.pos[0]*m*z,y=cy+c.pos[1]*m*z;
+  const r=(0.07+0.12*(c.share||0))*m*z;
+  ctx.save();ctx.translate(x,y);ctx.rotate(t*0.00005*c.spin);
+  ctx.globalAlpha=0.4+0.6*Math.min(1,(c.share||0)*3+0.2);
+  ctx.drawImage(c.sprite,-r,-r,2*r,2*r);
+  ctx.restore();ctx.globalAlpha=1;
+  ctx.fillStyle=`rgba(${c.color},.95)`;ctx.font='10px monospace';ctx.textAlign='center';
+  ctx.fillText(c.name,x,y+r+12);
+ }
+}
+let last=0;
+function loop(t){
+ requestAnimationFrame(loop);
+ if(t-last<33||document.hidden)return;   // ~30fps, pauses when hidden
+ last=t;draw(t);
+}
+
+/* ---------- zoom / pan / tap ---------- */
+const pts=new Map();let pinch0=null,drag=null;
+function setZoom(z){view.z=Math.max(0.6,Math.min(3.5,z))}
+function pick(x,y){
+ const m=Math.min(W,H),z=view.z,cx=W/2+view.px,cy=H/2+view.py;
+ let best=null,bd=1e9;
+ for(const c of CATS){
+  const gx=cx+c.pos[0]*m*z,gy=cy+c.pos[1]*m*z,r=(0.07+0.12*(c.share||0))*m*z;
+  const d=Math.hypot(x-gx,y-gy);
+  if(d<r&&d<bd){best=c;bd=d}
+ }
+ if(!best){
+  const mr=0.34*m*z;
+  if(Math.hypot(x-cx,y-cy)<mr*0.6)best=MAIN;
+ }
+ selId=(best&&selId!==best.id)?best.id:null;
+ showInfo(selId?best:null);
+}
+cv.addEventListener('pointerdown',e=>{
+ cv.setPointerCapture(e.pointerId);
+ pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ drag={x:e.clientX,y:e.clientY,moved:false};pinch0=null;
+});
+cv.addEventListener('pointermove',e=>{
+ if(!pts.has(e.pointerId))return;
+ const prev=pts.get(e.pointerId);
+ pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pts.size===1){
+  view.px+=e.clientX-prev.x;view.py+=e.clientY-prev.y;
+  if(Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y)>6)drag.moved=true;
+ }else if(pts.size===2){
+  const [a,b]=[...pts.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);
+  if(pinch0)setZoom(view.z*d/pinch0);
+  pinch0=d;
+ }
+});
+cv.addEventListener('pointerup',e=>{
+ if(pts.size===1&&drag&&!drag.moved)pick(e.clientX,e.clientY);
+ pts.delete(e.pointerId);pinch0=null;
+ if(pts.size===0)drag=null;
+});
+cv.addEventListener('pointercancel',e=>{pts.delete(e.pointerId);pinch0=null});
+cv.addEventListener('wheel',e=>{e.preventDefault();setZoom(view.z*(e.deltaY<0?1.1:0.9))},{passive:false});
+window.addEventListener('resize',resize);
+
+/* ---------- panels: drawer closes by swiping left ---------- */
+$('#openDrawer').onclick=()=>$('#drawer').classList.add('open');
+let sx=null,sy=null;
+const dr=$('#drawer');
+dr.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY});
+dr.addEventListener('pointerup',e=>{
+ if(sx!==null&&e.clientX-sx<-60&&Math.abs(e.clientY-sy)<80)dr.classList.remove('open');
+ sx=null;sy=null;
+});
+dr.addEventListener('pointercancel',()=>{sx=null;sy=null});
+$('#openForm').onclick=()=>$('#modal').classList.add('open');
+$('#closeForm').onclick=()=>$('#modal').classList.remove('open');
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')$('#modal').classList.remove('open')});
+
+/* ---------- controls ---------- */
+$('#zin').onclick=()=>setZoom(view.z*1.25);
+$('#zout').onclick=()=>setZoom(view.z/1.25);
+$('#zreset').onclick=()=>{view.z=1;view.px=0;view.py=0};
+$('#addBtn').onclick=()=>{
+ const gb=+$('#addGb').value,exp=$('#addExp').value;
+ if(!(gb>0)||!exp){alert('กรอกขนาดและวันหมดอายุก่อน');return}
+ S.addons.push({gb,exp});save();$('#addGb').value='';render();
+};
+$('#syncBtn').onclick=()=>{
+ const v=parseFloat($('#aisLeft').value);
+ if(isNaN(v)||v<0)return;
+ const total=buckets().reduce((a,b)=>a+b.size,0);
+ S.used=Math.max(0,total-v*G);save();render();
+};
+$('#saveSet').onclick=()=>{
+ const g=+$('#mainGb').value,d=+$('#resetDay').value;
+ if(g>0)S.mainGb=g;
+ if(d>=1&&d<=31)S.resetDay=d;
+ save();render();
+};
+document.querySelectorAll('.accBtn').forEach(b=>b.onclick=()=>{
+ accel=+b.dataset.acc;
+ document.querySelectorAll('.accBtn').forEach(x=>x.classList.toggle('on',x===b));
+});
+$('#fakeBtn').onclick=()=>{
+ const a=pickApp();S.used+=G;S.apps[a.id]=(S.apps[a.id]||0)+G;save();render();
+};
+$('#resetAll').onclick=()=>{if(confirm('รีเซ็ตข้อมูลทั้งหมดในแอป?')){S=fresh();save();render()}};
+
+/* ---------- init ---------- */
+$('#mainGb').value=S.mainGb;$('#resetDay').value=S.resetDay;
+document.querySelector('[data-acc="1"]').classList.add('on');
+setInterval(()=>{$('#clock').textContent=new Date().toLocaleTimeString('th-TH',{hour12:false})},1000);
+resize();render();
+setInterval(step,1000);
+requestAnimationFrame(loop);
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+</script>
+</body>
+</html>
