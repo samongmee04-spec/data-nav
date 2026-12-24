@@ -68,6 +68,11 @@ input{background:rgba(7,18,34,.55);border:1px solid var(--ln);color:#fff;border-
   <div class="mute" id="sumtxt" style="margin-top:4px"></div>
   <div id="buckets" style="margin-top:6px"></div>
  </div>
+ <div class="sec">
+  <div class="label">แยกตามแอป (รอบนี้ · จากมือถือ)</div>
+  <div id="grantBox" style="display:none"><div class="mute" style="margin:6px 0">ต้องอนุญาต "การเข้าถึงการใช้งาน" ให้ Data Nav ก่อน</div><button id="grant">เปิดการตั้งค่า</button></div>
+  <div id="apps" style="margin-top:6px"></div>
+ </div>
 </div>
 
 <div id="zoom">
@@ -119,7 +124,7 @@ const APPS=[
 const KEY='dnav-demo-v2';
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const ymNow=()=>today().slice(0,7);
-const fresh=()=>({v:3,mainGb:60,resetDay:27,addons:[{gb:5,exp:'2027-02-28'}],used:0,cycle:null});
+const fresh=()=>({v:3,mainGb:60,resetDay:27,addons:[{gb:5,exp:'2027-02-28'}],used:0,cycle:null,anchorUsed:0,anchorDevice:0,calib:false});
 let S=null;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||S.v!==3){const o=S||{},f=fresh();S=Object.assign(f,{mainGb:o.mainGb||60,resetDay:o.resetDay||27,addons:o.addons||f.addons})}
@@ -144,9 +149,26 @@ function cycleStart(){
 }
 function checkReset(){
  const c=cycleStart();
- if(S.cycle!==c){S.cycle=c;S.used=0;save()}
+ if(S.cycle!==c){S.cycle=c;S.used=0;S.anchorUsed=0;S.anchorDevice=0;S.calib=true;save()}
 }
-function step(){checkReset();render()}
+const NB=(window.Android&&typeof Android.stats==='function')?Android:null;
+function deviceStats(){
+ if(!NB)return null;
+ try{return JSON.parse(NB.stats(new Date(cycleStart()+'T00:00:00').getTime(),Date.now()))}catch(e){return null}
+}
+/* usage = (what AIS showed when you last synced) + (phone mobile data counted since then) */
+function refreshUsage(){
+ if(!NB)return;
+ const d=deviceStats();
+ if(!d)return;
+ if(!d.ok){S.access=false;save();return}
+ S.access=true;
+ if(!S.calib){S.anchorDevice=d.total;S.anchorUsed=S.used;S.calib=true}
+ S.used=S.anchorUsed+Math.max(0,d.total-(S.anchorDevice||0));
+ S.devApps=d.apps||[];
+ save();
+}
+function step(){checkReset();refreshUsage();render()}
 
 /* ---------- render ---------- */
 let curPct=1,selId=null;
@@ -169,6 +191,10 @@ function render(){
  const tot=Object.values(ct).reduce((a,b)=>a+b,0)||1;
  CATS.forEach(c=>{c.share=ct[c.id]/tot});
  MAIN.share=1;
+ const ap=S.devApps||[];
+ const mxA=Math.max(...ap.map(a=>a.bytes),1);
+ $('#apps').innerHTML=!NB?'<div class="mute">รายแอปดูได้ในแอป Android เท่านั้น</div>':(ap.length?ap.map(a=>`<div class="cat"><span>${a.name}</span><div class="bar"><i style="width:${(a.bytes/mxA*100).toFixed(1)}%"></i></div><span class="mute" style="text-align:right">${fmt(a.bytes)}</span></div>`).join(''):'<div class="mute">ยังไม่มีข้อมูลรายแอป</div>');
+ $('#grantBox').style.display=(NB&&S.access===false)?'block':'none';
  if(selId)showInfo(selId==='main'?MAIN:CATS.find(c=>c.id===selId));
 }
 function showInfo(c){
@@ -313,7 +339,8 @@ cv.addEventListener('wheel',e=>{e.preventDefault();setZoom(view.z*(e.deltaY<0?1.
 window.addEventListener('resize',resize);
 
 /* ---------- panels: drawer closes by swiping left ---------- */
-$('#openDrawer').onclick=()=>$('#drawer').classList.add('open');let sx=null,sy=null,lx=0,ly=0;
+$('#openDrawer').onclick=()=>{refreshUsage();render();$('#drawer').classList.add('open')};
+$('#grant').onclick=()=>{if(NB)NB.openUsageSettings()};let sx=null,sy=null,lx=0,ly=0;
 const dr=$('#drawer');
 /* pan-y: let the browser keep horizontal swipes for us, so pointer events are not cancelled mid-swipe */
 dr.style.touchAction='pan-y';
@@ -342,7 +369,9 @@ $('#syncBtn').onclick=()=>{
  const v=parseFloat($('#aisLeft').value);
  if(isNaN(v)||v<0)return;
  const total=buckets().reduce((a,b)=>a+b.size,0);
- S.used=Math.max(0,total-v*G);save();render();
+ S.used=Math.max(0,total-v*G);
+ if(NB){const d=deviceStats();if(d&&d.ok){S.anchorDevice=d.total;S.anchorUsed=S.used;S.calib=true}}
+ save();refreshUsage();render();
 };
 $('#saveSet').onclick=()=>{
  const g=+$('#mainGb').value,d=+$('#resetDay').value;
@@ -355,7 +384,7 @@ $('#resetAll').onclick=()=>{if(confirm('รีเซ็ตข้อมูลท�
 /* ---------- init ---------- */
 $('#mainGb').value=S.mainGb;$('#resetDay').value=S.resetDay;
 setInterval(()=>{$('#clock').textContent=new Date().toLocaleTimeString('th-TH',{hour12:false})},1000);
-resize();render();
+checkReset();refreshUsage();resize();render();
 setInterval(step,60000);
 requestAnimationFrame(loop);
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
