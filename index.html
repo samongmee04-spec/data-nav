@@ -178,7 +178,8 @@ function showInfo(c){
  info.style.display='block';
  const ct=catTotals();const tot=Object.values(ct).reduce((a,b)=>a+b,0)||1;
  if(c.id==='main'){
-  info.innerHTML=`<div class="label">ภาพรวมทั้งหมดวันนี้</div><div class="row"><span class="num" style="font-size:16px">${fmt(tot)}</span><span class="mute">แตะลูกกลมกลางเพื่อดูรายละเอียด</span></div>`;
+  const bs=buckets(),tt=bs.reduce((a,b)=>a+b.size,0),lf=bs.reduce((a,b)=>a+b.left,0);
+  info.innerHTML=`<div class="label">โควตาคงเหลือ</div><div class="row"><span class="num" style="font-size:16px">${fmt(lf)} / ${fmt(tt)}</span><span class="mute">ใช้ไป ${fmt(S.used)}</span></div>`;
   return;
  }
  info.innerHTML=`<div class="label">กลุ่มดาว · ${c.name}</div><div class="row"><span class="num" style="font-size:16px">${fmt(ct[c.id])}</span><span class="mute">${Math.round(ct[c.id]/tot*100)}% ของวันนี้</span></div><div class="mute">แอป: ${APPS.filter(a=>a.cat===c.id).map(a=>a.name).join(', ')}</div>`;
