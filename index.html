@@ -72,9 +72,8 @@ input{background:rgba(7,18,34,.55);border:1px solid var(--ln);color:#fff;border-
 <button id="openDrawer" class="glass" aria-label="เปิดข้อมูลการใช้งาน">›</button>
 
 <div id="drawer" class="glass">
- <button id="closeDrawer" aria-label="ปิด" style="position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;padding:2px 10px;font-size:18px;line-height:1.2">✕</button>
  <div class="label">ข้อมูลการใช้งาน</div>
- <div class="mute" style="margin-top:2px">ปัดไปทางซ้ายหรือกด ✕ เพื่อปิด</div>
+ <div class="mute" style="margin-top:2px">ปัดไปทางซ้ายเพื่อปิด</div>
  <div class="sec">
   <div class="row"><span class="label">โควตาคงเหลือ</span><span class="mute" id="used"></span></div>
   <div class="num" id="left" style="font-size:17px;margin-top:4px">-</div>
@@ -342,9 +341,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();setZoom(view.z*(e.deltaY<0?1.
 window.addEventListener('resize',resize);
 
 /* ---------- panels: drawer closes by swiping left ---------- */
-$('#openDrawer').onclick=()=>$('#drawer').classList.add('open');
-$('#closeDrawer').onclick=()=>$('#drawer').classList.remove('open');
-let sx=null,sy=null,lx=0,ly=0;
+$('#openDrawer').onclick=()=>$('#drawer').classList.add('open');let sx=null,sy=null,lx=0,ly=0;
 const dr=$('#drawer');
 /* pan-y: let the browser keep horizontal swipes for us, so pointer events are not cancelled mid-swipe */
 dr.style.touchAction='pan-y';
