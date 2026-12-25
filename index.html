@@ -29,6 +29,9 @@ input{background:rgba(7,18,34,.55);border:1px solid var(--ln);color:#fff;border-
 .bar{height:7px;background:rgba(255,255,255,.1);border-radius:4px;overflow:hidden;margin-top:4px}
 .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--cy),var(--gn));transition:width .4s}
 .cat{display:grid;grid-template-columns:86px 1fr 66px;gap:6px;align-items:center;margin:5px 0}
+#gauge{position:absolute;left:10px;top:10px;width:86px;padding:6px 4px;text-align:center}
+#gauge svg{display:block;margin:0 auto;width:66px;height:66px}
+#gauge .num{font-size:14px;margin-top:-2px}
 #topR{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 #clock{font-size:11px;color:var(--cy);background:var(--gl);padding:3px 8px;border-radius:8px}
 #alert{position:absolute;left:50%;top:112px;transform:translateX(-50%);padding:6px 12px;font-weight:700;display:none;white-space:nowrap;font-size:11px;background:var(--gl)}
@@ -49,6 +52,16 @@ input{background:rgba(7,18,34,.55);border:1px solid var(--ln);color:#fff;border-
 <canvas id="space"></canvas>
 
 
+<div id="gauge" class="glass">
+ <div class="label">ความเร็ว</div>
+ <svg viewBox="0 0 120 120">
+  <defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#5ee7ff"/><stop offset="1" stop-color="#ff9a3d"/></linearGradient></defs>
+  <circle cx="60" cy="60" r="48" fill="none" stroke="rgba(94,231,255,.18)" stroke-width="9" pathLength="100" stroke-dasharray="75 100" transform="rotate(135 60 60)"/>
+  <circle id="arc" cx="60" cy="60" r="48" fill="none" stroke="url(#gg)" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(135 60 60)"/>
+ </svg>
+ <div class="num" id="spd">—</div>
+ <div class="mute">Mbps</div>
+</div>
 <div id="topR">
  <div id="clock">--:--:--</div>
  <button id="openForm">⚙ กรอกข้อมูล</button>
@@ -139,7 +152,16 @@ function buckets(){
  arr.forEach(b=>{const take=Math.min(rem,b.size);b.left=b.size-take;rem-=take});
  return arr;
 }
-function catTotals(){const r={};CATS.forEach(c=>r[c.id]=0);return r}
+function catOf(name){
+ const n=(name||'').toLowerCase();
+ if(/roblox|game|genshin|pubg|free fire|clash|minecraft|honor of kings|gaming/.test(n))return 'game';
+ if(/youtube|tiktok|netflix|iqiyi|viu|wetv|vimeo|twitch|bilibili/.test(n))return 'video';
+ if(/facebook|instagram|line|messenger|whatsapp|twitter|threads|telegram|discord|snapchat|wechat|^x$/.test(n))return 'social';
+ if(/chrome|drive|browser|firefox|edge|download|dropbox|onedrive|gmail|mail/.test(n))return 'web';
+ if(/ระบบ|android|google play|service|system|samsung|gms|bixby|aicore|wellbeing/.test(n))return 'sys';
+ return 'other';
+}
+function catTotals(){const r={};CATS.forEach(c=>r[c.id]=0);(S.devApps||[]).forEach(a=>{r[catOf(a.name)]+=a.bytes});return r}
 
 /* ---------- package cycle reset (checked on open and every minute) ---------- */
 function cycleStart(){
@@ -169,6 +191,17 @@ function refreshUsage(){
  save();
 }
 function step(){checkReset();refreshUsage();render()}
+let prevB=null,prevT=0,speedV=0;
+function speedTick(){
+ if(!NB){$('#spd').textContent='—';return}
+ const b=NB.mobileBytes(),now=Date.now();
+ if(b<0){$('#spd').textContent='—';return}
+ if(prevB!==null&&b>=prevB&&now>prevT){const mbps=(b-prevB)*8/1e6/((now-prevT)/1000);speedV=speedV*0.5+mbps*0.5}
+ prevB=b;prevT=now;
+ $('#spd').textContent=speedV.toFixed(1);
+ $('#arc').setAttribute('stroke-dasharray',(Math.min(speedV/100,1)*75).toFixed(2)+' 100');
+}
+setInterval(speedTick,1000);
 
 /* ---------- render ---------- */
 let curPct=1,selId=null;
@@ -189,7 +222,7 @@ function render(){
  else{al.className='';al.textContent=''}
  const ct=catTotals();
  const tot=Object.values(ct).reduce((a,b)=>a+b,0)||1;
- CATS.forEach(c=>{c.share=ct[c.id]/tot});
+ CATS.forEach(c=>{c.share=ct[c.id]/tot;c.bytes=ct[c.id]});
  MAIN.share=1;
  const ap=S.devApps||[];
  const mxA=Math.max(...ap.map(a=>a.bytes),1);
@@ -198,17 +231,16 @@ function render(){
  if(selId)showInfo(selId==='main'?MAIN:CATS.find(c=>c.id===selId));
 }
 function showInfo(c){
- c=MAIN;
  const info=$('#info');
  if(!c){info.style.display='none';return}
  info.style.display='block';
- const ct=catTotals();const tot=Object.values(ct).reduce((a,b)=>a+b,0)||1;
  if(c.id==='main'){
   const bs=buckets(),tt=bs.reduce((a,b)=>a+b.size,0),lf=bs.reduce((a,b)=>a+b.left,0);
   info.innerHTML=`<div class="label">โควตาคงเหลือ</div><div class="row"><span class="num" style="font-size:16px">${fmt(lf)} / ${fmt(tt)}</span><span class="mute">ใช้ไป ${fmt(S.used)}</span></div>`;
   return;
  }
- info.innerHTML=`<div class="label">กลุ่มดาว · ${c.name}</div><div class="row"><span class="num" style="font-size:16px">${fmt(ct[c.id])}</span><span class="mute">${Math.round(ct[c.id]/tot*100)}% ของวันนี้</span></div><div class="mute">แอป: ${APPS.filter(a=>a.cat===c.id).map(a=>a.name).join(', ')}</div>`;
+ const list=(S.devApps||[]).filter(a=>catOf(a.name)===c.id);
+ info.innerHTML=`<div class="label">${c.name} · ${fmt(c.bytes||0)}</div><div class="mute">${list.length?list.slice(0,8).map(a=>a.name+' '+fmt(a.bytes)).join(' · '):'ยังไม่มีแอปในหมวดนี้'}</div>`;
 }
 
 /* ---------- canvas: main galaxy + category galaxies + orb ---------- */
@@ -244,47 +276,38 @@ MAIN.sprite=makeSprite(MAIN.color,4,700);
 const ST=Array.from({length:220},()=>[Math.random(),Math.random(),Math.random()*1.3+0.3,Math.random()*0.6+0.2]);
 const ORB=Array.from({length:300},()=>{const u=Math.random()*2-1,t=Math.random()*6.283,s=Math.sqrt(1-u*u);return [s*Math.cos(t),u,s*Math.sin(t)]});
 
+const ANG=i=>i*Math.PI/3-Math.PI/2;
+const orbitR=(i,m,z)=>(0.16+i*0.05)*m*z;
 function draw(t){
  ctx.clearRect(0,0,W,H);
  ctx.fillStyle='#bfe9ff';
  for(const s of ST){ctx.globalAlpha=s[3];ctx.fillRect(wrap(s[0]*W-view.px*0.15,W),wrap(s[1]*H-view.py*0.15,H),s[2],s[2])}
  ctx.globalAlpha=1;
  const m=Math.min(W,H),z=view.z,cx=W/2+view.px,cy=H/2+view.py;
- // main galaxy (biggest, centre)
- const mr=0.34*m*z;
- ctx.save();ctx.translate(cx,cy);ctx.rotate(t*0.00003);
- ctx.globalAlpha=0.9;ctx.drawImage(MAIN.sprite,-mr,-mr,2*mr,2*mr);
- ctx.restore();ctx.globalAlpha=1;
- // orb = remaining quota, sits in the core
- const R=(0.09+0.035*curPct)*m*z;
- const col=curPct>0.2?'94,231,255':curPct>0.05?'255,154,61':'255,77,94';
- const gr=ctx.createRadialGradient(cx,cy,R*0.2,cx,cy,R*1.6);
- gr.addColorStop(0,`rgba(${col},.35)`);gr.addColorStop(1,`rgba(${col},0)`);
- ctx.fillStyle=gr;ctx.fillRect(cx-R*1.6,cy-R*1.6,R*3.2,R*3.2);
- const rot=t*0.00012,cs=Math.cos(rot),sn=Math.sin(rot);
- const n=Math.floor(ORB.length*(0.2+0.8*curPct));
- ctx.fillStyle=`rgb(${col})`;
- for(let i=0;i<n;i++){
-  const p=ORB[i];
-  const x=p[0]*cs+p[2]*sn,d=(-p[0]*sn+p[2]*cs+1)/2;
-  const s=1+d*1.3;
-  ctx.globalAlpha=0.2+0.8*d;
-  ctx.fillRect(cx+x*R-s/2,cy+p[1]*R-s/2,s,s);
- }
- ctx.globalAlpha=1;
- ctx.font='10px monospace';ctx.textAlign='center';ctx.fillStyle=`rgb(${col})`;
- ctx.fillText('คงเหลือ '+(curPct*100).toFixed(0)+'%',cx,cy+R+14);
- // category galaxies (smaller, closer)
- for(const c of CATS){
-  const x=cx+c.pos[0]*m*z,y=cy+c.pos[1]*m*z;
-  const r=(0.07+0.12*(c.share||0))*m*z;
-  ctx.save();ctx.translate(x,y);ctx.rotate(t*0.00005*c.spin);
-  ctx.globalAlpha=0.4+0.6*Math.min(1,(c.share||0)*3+0.2);
-  ctx.drawImage(c.sprite,-r,-r,2*r,2*r);
-  ctx.restore();ctx.globalAlpha=1;
-  ctx.fillStyle=`rgba(${c.color},.95)`;ctx.font='10px monospace';ctx.textAlign='center';
-  ctx.fillText(c.name,x,y+r+12);
- }
+ // orbit rings
+ ctx.lineWidth=1;ctx.strokeStyle='rgba(94,231,255,.14)';
+ CATS.forEach((c,i)=>{ctx.beginPath();ctx.arc(cx,cy,orbitR(i,m,z),0,6.283);ctx.stroke()});
+ // sun = internet centre; colour shows remaining quota
+ const sunR=0.075*m*z;
+ const col=curPct>0.2?'255,214,102':curPct>0.05?'255,154,61':'255,77,94';
+ const gr=ctx.createRadialGradient(cx,cy,sunR*0.3,cx,cy,sunR*2.4);
+ gr.addColorStop(0,`rgba(${col},.55)`);gr.addColorStop(1,`rgba(${col},0)`);
+ ctx.fillStyle=gr;ctx.fillRect(cx-sunR*2.4,cy-sunR*2.4,sunR*4.8,sunR*4.8);
+ ctx.fillStyle=`rgb(${col})`;ctx.beginPath();ctx.arc(cx,cy,sunR,0,6.283);ctx.fill();
+ ctx.font='10px monospace';ctx.textAlign='center';
+ ctx.fillText('อินเทอร์เน็ต · คงเหลือ '+(curPct*100).toFixed(0)+'%',cx,cy+sunR+14);
+ // planets = categories; bigger planet = more data used
+ CATS.forEach((c,i)=>{
+  const o=orbitR(i,m,z),a=ANG(i)+t*0.00002*c.spin;
+  const x=cx+Math.cos(a)*o,y=cy+Math.sin(a)*o;
+  const r=(0.012+0.05*Math.sqrt(c.share||0))*m*z;
+  c.px=x;c.py=y;c.pr=r;
+  const pg=ctx.createRadialGradient(x-r*0.3,y-r*0.3,r*0.1,x,y,r);
+  pg.addColorStop(0,`rgba(${c.color},1)`);pg.addColorStop(1,`rgba(${c.color},.35)`);
+  ctx.fillStyle=pg;ctx.beginPath();ctx.arc(x,y,r,0,6.283);ctx.fill();
+  ctx.fillStyle=`rgba(${c.color},.95)`;ctx.textAlign='center';
+  ctx.fillText(c.name+' · '+fmt(c.bytes||0),x,y+r+12);
+ });
 }
 let last=0;
 function loop(t){
@@ -300,14 +323,11 @@ function pick(x,y){
  const m=Math.min(W,H),z=view.z,cx=W/2+view.px,cy=H/2+view.py;
  let best=null,bd=1e9;
  for(const c of CATS){
-  const gx=cx+c.pos[0]*m*z,gy=cy+c.pos[1]*m*z,r=(0.07+0.12*(c.share||0))*m*z;
-  const d=Math.hypot(x-gx,y-gy);
-  if(d<r&&d<bd){best=c;bd=d}
+  if(c.px===undefined)continue;
+  const d=Math.hypot(x-c.px,y-c.py);
+  if(d<Math.max(c.pr,14)&&d<bd){best=c;bd=d}
  }
- if(!best){
-  const mr=0.34*m*z;
-  if(Math.hypot(x-cx,y-cy)<mr*0.6)best=MAIN;
- }
+ if(!best&&Math.hypot(x-cx,y-cy)<0.1*m*z)best=MAIN;
  selId=(best&&selId!==best.id)?best.id:null;
  showInfo(selId?best:null);
 }
